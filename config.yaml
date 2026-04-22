@@ -1,0 +1,44 @@
+# ==================================================
+# Memory Guard 配置文件
+# ==================================================
+
+# 内存使用率阈值（百分比），当使用率超过此值时触发重启检查
+memory_threshold: 90
+
+# 检查间隔（秒），程序每隔该秒数检查一次内存使用情况
+check_interval_seconds: 30
+
+# 允许重启的时间窗口（支持跨天）
+time_window:
+  start: "22:00"      # 开始时间，格式 HH:MM
+  end: "06:00"        # 结束时间，格式 HH:MM（跨天表示次日凌晨）
+
+# 分布式锁配置
+lock:
+  type: "redis"       # 锁类型，目前仅支持 redis
+  redis:
+    addr: "127.0.0.1:6379"       # Redis 地址
+    password: ""                 # Redis 密码，无密码留空
+    db: 0                        # Redis 数据库编号
+    key: "server_reboot_lock"    # 锁使用的键名
+    timeout_seconds: 1800        # 锁自动过期时间（秒），建议大于系统重启所需时间
+
+# 节点注册配置（用于半数以上在线检查）
+node_registry:
+  enabled: true                         # 是否启用节点注册与在线检查
+  heartbeat_interval_seconds: 10        # 心跳上报间隔（秒）
+  key_prefix: "mem-guard:nodes:"        # Redis 中节点状态键的前缀
+  total_nodes: 3                        # 集群总节点数，必须与实际部署数量一致
+
+# Prometheus 指标导出配置
+exporter:
+  enabled: true       # 是否启用 Prometheus exporter
+  port: 9100          # 监听端口
+
+# 日志配置
+log:
+  level: "info"       # 日志级别：debug, info, warn, error
+  output_dir: "./logs"   # 日志输出目录
+  max_size_mb: 10     # 单个日志文件最大大小（MB）
+  max_backups: 5      # 保留的旧日志文件最大数量
+  max_age_days: 30    # 日志文件最长保留天数

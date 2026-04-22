@@ -1,0 +1,22 @@
+[Unit]
+Description=Memory Guard - 内存监控自动重启服务
+After=network.target redis.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/mem-guard
+ExecStart=/opt/mem-guard/mem-guard
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mem-guard
+
+# 安全加固
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

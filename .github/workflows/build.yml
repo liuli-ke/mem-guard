@@ -1,0 +1,91 @@
+name: Build-and-Package
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [ amd64, arm64 ]
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Go 环境
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.4'
+          cache: true
+
+      - name: 下载依赖
+        run: go mod download
+
+      - name: 编译二进制文件 (${{ matrix.arch }})
+        env:
+          GOOS: linux
+          GOARCH: ${{ matrix.arch }}
+        run: |
+          go build -ldflags="-s -w" -o mem-guard-${{ matrix.arch }} .
+
+      - name: 准备打包目录
+        run: |
+          mkdir -p dist/mem-guard
+          cp mem-guard-${{ matrix.arch }} dist/mem-guard/mem-guard
+          cp README.md dist/mem-guard/
+          cp config.yaml dist/mem-guard/
+          cp systemd/mem-guard.service dist/mem-guard/
+          chmod +x dist/mem-guard/mem-guard
+
+      - name: 打包为 tar.gz (${{ matrix.arch }})
+        run: |
+          cd dist
+          tar -czvf mem-guard-${{ matrix.arch }}.tar.gz mem-guard
+          md5sum mem-guard-${{ matrix.arch }}.tar.gz > mem-guard-${{ matrix.arch }}.tar.gz.md5
+          cat mem-guard-${{ matrix.arch }}.tar.gz.md5
+
+      - name: 上传构建产物 (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: mem-guard-${{ matrix.arch }}
+          path: |
+            dist/mem-guard-${{ matrix.arch }}.tar.gz
+            dist/mem-guard-${{ matrix.arch }}.tar.gz.md5
+          retention-days: 30
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载所有构建产物
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: mem-guard-*
+          merge-multiple: false
+
+      - name: 展示待发布文件
+        run: |
+          find artifacts -type f
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            artifacts/mem-guard-amd64/mem-guard-amd64.tar.gz
+            artifacts/mem-guard-amd64/mem-guard-amd64.tar.gz.md5
+            artifacts/mem-guard-arm64/mem-guard-arm64.tar.gz
+            artifacts/mem-guard-arm64/mem-guard-arm64.tar.gz.md5
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
